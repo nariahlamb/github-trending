@@ -11,6 +11,10 @@ on:
   schedule:
     - cron: "0 */13 * * *"
 
+permissions:
+  contents: write
+  actions: write
+
 jobs:
   build:
 
@@ -18,12 +22,12 @@ jobs:
 
     steps:
     - name: Checkout
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
       
-    - name: Set up Python 3.8
-      uses: actions/setup-python@v4
+    - name: Set up Python
+      uses: actions/setup-python@v7
       with:
-        python-version: 3.8
+        python-version: '3.13'
     
     - name: Install dependencies
       run: |
@@ -43,11 +47,11 @@ jobs:
     - name: Check for changes
       id: git-status
       run: |
-        git diff --exit-code || echo "::set-output name=changed::true"
+        git diff --exit-code || echo "changed=true" >> "$GITHUB_OUTPUT"
       continue-on-error: true
     
     # Runs a set of commands using the runners shell
-    - name: Push to origin master
+    - name: Push to origin main
       if: steps.git-status.outputs.changed == 'true'
       run: |
         echo start push
@@ -55,12 +59,26 @@ jobs:
         git config --global user.email "$GITHUB_ACTOR@users.noreply.github.com"
         
         git add -A
-        git commit -m $(date '+%Y-%m-%d')
+        git commit -m "$(date '+%Y-%m-%d')"
         git push
 
     - name: Delete Workflow Runs
-      uses: anaer/delete-workflow-runs@main
-      with:
-        retain_days: 2
-        keep_minimum_runs: 3
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      run: |
+        python - <<'EOF'
+        import datetime, json, os, subprocess
+
+        repo = os.environ["GITHUB_REPOSITORY"]
+        cutoff = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=2)).strftime("%Y-%m-%dT%H:%M:%SZ")
+        raw = subprocess.check_output(
+            ["gh", "api", "--paginate", f"repos/{repo}/actions/runs?per_page=100", "--jq", ".workflow_runs[]"],
+            text=True,
+        )
+        runs = [json.loads(line) for line in raw.splitlines() if line.strip()]
+        runs.sort(key=lambda r: r["created_at"], reverse=True)
+        for r in runs[3:]:
+            if r.get("status") == "completed" and r["created_at"] < cutoff:
+                subprocess.run(["gh", "api", "-X", "DELETE", f"repos/{repo}/actions/runs/{r['id']}"], check=False)
+        EOF
         

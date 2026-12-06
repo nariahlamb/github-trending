@@ -125,7 +125,7 @@ def job():
 
     ''' Start the scrape job
     '''
-    languages = ['', 'batchfile', 'c', 'c++', 'go', 'html', 'java', 'javascript', 'kotlin', 'lua', 'php', 'plpgsql', 'powershell', 'python', 'rust', 'shell', 'typescript', 'unknown' 'vbscript', 'vim-script', 'vue']
+    languages = ['', 'batchfile', 'c', 'c++', 'go', 'html', 'java', 'javascript', 'kotlin', 'lua', 'php', 'plpgsql', 'powershell', 'python', 'rust', 'shell', 'typescript', 'unknown', 'vbscript', 'vim-script', 'vue']
     for lang in languages:
         results = scrape_lang(lang)
         write_markdown(lang, results, archived_contents)
